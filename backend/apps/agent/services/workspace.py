@@ -1,5 +1,4 @@
 """Authenticated session filesystem. Files never use the public media URL."""
-import fcntl
 import hashlib
 import json
 import mimetypes
@@ -12,6 +11,16 @@ from pathlib import Path, PurePosixPath
 
 from django.conf import settings
 from rest_framework.exceptions import APIException, ValidationError
+
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
+
+try:
+    import msvcrt
+except ImportError:
+    msvcrt = None
 
 
 class WorkspaceConflict(APIException):
@@ -65,9 +74,16 @@ def file_transaction(function):
         finally:
             os.close(root)
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+            if fcntl is not None:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+            elif msvcrt is not None:
+                os.lseek(lock, 0, os.SEEK_SET)
+                msvcrt.locking(lock, msvcrt.LK_LOCK, 1)
             return function(session, *args, **kwargs)
         finally:
+            if fcntl is None and msvcrt is not None:
+                os.lseek(lock, 0, os.SEEK_SET)
+                msvcrt.locking(lock, msvcrt.LK_UNLCK, 1)
             os.close(lock)
     return wrapped
 

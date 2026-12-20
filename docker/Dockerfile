@@ -26,7 +26,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 COPY backend /app/backend
 COPY scripts /app/scripts
 
-RUN AI_STORY_COMPILE_CLOSED_SOURCE=1 /opt/venv/bin/python /app/backend/manage.py setup_in_docker \
+RUN sed -i 's/\r$//' /app/scripts/check_closed_source_apps.sh \
+    && AI_STORY_COMPILE_CLOSED_SOURCE=1 /opt/venv/bin/python /app/backend/manage.py setup_in_docker \
     && /app/scripts/check_closed_source_apps.sh
 
 FROM python:3.11-slim-bookworm AS runtime
